@@ -28,6 +28,7 @@ import CashierReport from './pages/pos/CashierReport';
 import StockEntry from './pages/inventory/StockEntry';
 import ProductLedger from './pages/inventory/ProductLedger';
 import ProvidersList from './pages/inventory/ProvidersList';
+import PurchasesHistory from './pages/inventory/PurchasesHistory';
 import InvestmentsList from './pages/investments/InvestmentsList';
 import CashierInventoryAudit from './pages/inventory/CashierInventoryAudit';
 
@@ -112,6 +113,7 @@ function App() {
             <Route path="/articulos/entrada"       element={<StockEntry />} />
             <Route path="/articulos/ficha-mercaderias" element={<ProductLedger />} />
             <Route path="/articulos/proveedores"   element={<ProvidersList />} />
+            <Route path="/articulos/compras"       element={<PurchasesHistory />} />
 
             {/* Gastos directo admin */}
             <Route path="gastos"                   element={<ExpensesHistory />} />

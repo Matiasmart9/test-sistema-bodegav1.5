@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { collection, addDoc, getDocs, updateDoc, doc, deleteDoc, query, where } from 'firebase/firestore';
 import { db } from '../../firebase/config';
-import { Truck, Search, Plus, Trash2, Edit, Save, X, Mail, Phone, MapPin, ClipboardList, Tag, Clock, AlertCircle } from 'lucide-react';
+import { Truck, Search, Plus, Trash2, Edit, Save, X, Mail, Phone, MapPin, ClipboardList, Tag, Clock, AlertCircle, Package } from 'lucide-react';
 import { formatDate, formatTime } from '../../utils/dateUtils';
 
 // Normaliza RUC quitando guiones, puntos y espacios para comparar duplicados sin importar formato
@@ -27,8 +27,82 @@ export default function ProvidersList() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyEntries, setHistoryEntries] = useState([]); // stock_entries
   const [historyLogs, setHistoryLogs] = useState([]); // inventory_logs
-  const [activeTab, setActiveTab] = useState('purchases'); // 'purchases' | 'returns'
+  const [activeTab, setActiveTab] = useState('purchases'); // 'purchases' | 'products' | 'returns'
   const [expandedEntryId, setExpandedEntryId] = useState(null);
+  const [providerProdSearch, setProviderProdSearch] = useState('');
+
+  // Catálogo consolidado de todos los productos comprados a este proveedor
+  const providerProducts = React.useMemo(() => {
+    const byKey = new Map();
+
+    // 1. Ingresos desde Entrada Mercadería (historyEntries ya viene ordenado del más reciente al más antiguo)
+    historyEntries.forEach(entry => {
+      (entry.items || []).forEach(it => {
+        const name = (it.productName || 'Producto sin nombre').trim();
+        const key = (it.productId || name).toString().toLowerCase();
+        const qty = parseFloat(it.qtyIn) || 0;
+        const cost = parseFloat(it.newCost) || 0;
+
+        if (!byKey.has(key)) {
+          byKey.set(key, {
+            key,
+            productName: name,
+            totalQty: qty,
+            purchaseCount: 1,
+            lastDate: entry.dateObj,
+            lastCost: cost,
+          });
+        } else {
+          const prev = byKey.get(key);
+          prev.totalQty += qty;
+          prev.purchaseCount += 1;
+          if (entry.dateObj > prev.lastDate) {
+            prev.lastDate = entry.dateObj;
+            if (cost > 0) prev.lastCost = cost;
+          } else if (prev.lastCost === 0 && cost > 0) {
+            prev.lastCost = cost;
+          }
+        }
+      });
+    });
+
+    // 2. Ajustes positivos manuales con este proveedor que no provengan de stock_entry
+    historyLogs.forEach(log => {
+      if (log.entrySource === 'stock_entry') return;
+      const qty = parseFloat(log.change) || 0;
+      if (qty <= 0) return;
+      const name = (log.variantName || 'Producto sin nombre').trim();
+      const key = (log.productId || name).toString().toLowerCase();
+      const cost = parseFloat(log.unitCost) || 0;
+
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          key,
+          productName: name,
+          totalQty: qty,
+          purchaseCount: 1,
+          lastDate: log.dateObj,
+          lastCost: cost,
+        });
+      } else {
+        const prev = byKey.get(key);
+        prev.totalQty += qty;
+        prev.purchaseCount += 1;
+        if (log.dateObj > prev.lastDate) {
+          prev.lastDate = log.dateObj;
+          if (cost > 0) prev.lastCost = cost;
+        } else if (prev.lastCost === 0 && cost > 0) {
+          prev.lastCost = cost;
+        }
+      }
+    });
+
+    return Array.from(byKey.values()).sort((a, b) => a.productName.localeCompare(b.productName, 'es'));
+  }, [historyEntries, historyLogs]);
+
+  const filteredProviderProducts = providerProducts.filter(p =>
+    p.productName.toLowerCase().includes(providerProdSearch.trim().toLowerCase())
+  );
 
   const handleOpenHistory = async (provider) => {
     setSelectedProvider(provider);
@@ -38,6 +112,7 @@ export default function ProvidersList() {
     setHistoryEntries([]);
     setHistoryLogs([]);
     setExpandedEntryId(null);
+    setProviderProdSearch('');
 
     try {
       // Query stock_entries
@@ -429,23 +504,33 @@ export default function ProvidersList() {
             <div className="flex border-b border-gray-100 bg-white">
               <button
                 onClick={() => setActiveTab('purchases')}
-                className={`flex-1 py-3.5 text-center font-bold text-sm border-b-2 transition-all flex items-center justify-center gap-2
+                className={`flex-1 py-3.5 px-2 text-center font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center justify-center gap-1.5
                   ${activeTab === 'purchases'
                     ? 'border-blue-600 text-blue-600 bg-blue-50/10'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
               >
-                <ClipboardList size={16} />
-                Compras Realizadas ({historyEntries.length})
+                <ClipboardList size={15} className="shrink-0" />
+                <span>Compras ({historyEntries.length})</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('products')}
+                className={`flex-1 py-3.5 px-2 text-center font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center justify-center gap-1.5
+                  ${activeTab === 'products'
+                    ? 'border-emerald-600 text-emerald-700 bg-emerald-50/20'
+                    : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
+              >
+                <Package size={15} className="shrink-0" />
+                <span>Productos ({providerProducts.length})</span>
               </button>
               <button
                 onClick={() => setActiveTab('returns')}
-                className={`flex-1 py-3.5 text-center font-bold text-sm border-b-2 transition-all flex items-center justify-center gap-2
+                className={`flex-1 py-3.5 px-2 text-center font-bold text-xs sm:text-sm border-b-2 transition-all flex items-center justify-center gap-1.5
                   ${activeTab === 'returns'
                     ? 'border-orange-500 text-orange-600 bg-orange-50/10'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50'}`}
               >
-                <Tag size={16} />
-                Devoluciones y Ajustes ({historyLogs.length})
+                <Tag size={15} className="shrink-0" />
+                <span>Devoluciones ({historyLogs.length})</span>
               </button>
             </div>
 
@@ -531,6 +616,64 @@ export default function ProvidersList() {
                         </div>
                       );
                     })
+                  )}
+                </div>
+              ) : activeTab === 'products' ? (
+                /* ── PESTAÑA CATÁLOGO DE PRODUCTOS COMPRADOS ── */
+                <div className="space-y-3">
+                  {providerProducts.length === 0 ? (
+                    <div className="text-center py-16 text-gray-400 bg-white rounded-xl border border-gray-100 shadow-sm">
+                      <Package size={36} className="mx-auto mb-2 opacity-25 text-emerald-500" />
+                      <p className="text-sm font-medium">No se registran productos comprados a este proveedor.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
+                        <input
+                          type="text"
+                          value={providerProdSearch}
+                          onChange={e => setProviderProdSearch(e.target.value)}
+                          placeholder="Filtrar producto comprado a este proveedor..."
+                          className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+
+                      {filteredProviderProducts.length === 0 ? (
+                        <div className="text-center py-10 text-gray-400 bg-white rounded-xl border border-gray-100 text-xs">
+                          Ningún producto coincide con "{providerProdSearch}".
+                        </div>
+                      ) : (
+                        <div className="bg-white rounded-xl border border-gray-200/80 shadow-sm divide-y divide-gray-100 overflow-hidden">
+                          {filteredProviderProducts.map(prod => (
+                            <div key={prod.key} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/60 transition-colors">
+                              <div>
+                                <p className="text-xs sm:text-sm font-bold text-gray-800">{prod.productName}</p>
+                                <p className="text-[11px] text-gray-400 mt-0.5">
+                                  Última compra: <span className="font-semibold text-gray-600">{formatDate(prod.lastDate)}</span>
+                                  {' · '}
+                                  <span>{prod.purchaseCount} {prod.purchaseCount === 1 ? 'ingreso' : 'ingresos'}</span>
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-4 sm:text-right shrink-0">
+                                <div>
+                                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Cant. Total</p>
+                                  <p className="text-xs font-black text-gray-700">
+                                    {prod.totalQty.toLocaleString('es-PY', { maximumFractionDigits: 3 })} u.
+                                  </p>
+                                </div>
+                                <div>
+                                  <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Último Costo</p>
+                                  <p className="text-xs font-black text-emerald-700">
+                                    {prod.lastCost > 0 ? `₲ ${Math.round(prod.lastCost).toLocaleString('es-PY')}` : '-'}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               ) : (

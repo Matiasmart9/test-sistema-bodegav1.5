@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import WeatherWidget from '../ui/WeatherWidget';
 import ConfirmModal from '../ui/ConfirmModal';
+import { APP_VERSION } from '../../config/version';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -31,6 +32,7 @@ import {
   ClipboardCheck,
   BookOpen,
   HandCoins,
+  ShoppingBag,
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
@@ -79,6 +81,7 @@ const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
         { path: '/articulos/entrada',   label: 'Entrada Mercadería',   icon: <Truck size={16} /> },
         { path: '/articulos/ficha-mercaderias', label: 'Ficha de Mercaderías', icon: <BookOpen size={16} /> },
         { path: '/articulos/proveedores', label: 'Proveedores',        icon: <Users size={16} /> },
+        { path: '/articulos/compras',     label: 'Historial Compras',  icon: <ShoppingBag size={16} /> },
         { path: '/descuentos',          label: 'Descuentos',           icon: <Tag size={16} /> },
         { path: '/inventario-cajero',   label: 'Inventario Cajero',    icon: <ClipboardCheck size={16} /> },
       ],
@@ -148,19 +151,24 @@ const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
     <aside className={`bg-gradient-to-b from-slate-900 to-slate-950 h-screen border-r border-slate-800 flex flex-col fixed left-0 top-0 z-50 shadow-xl select-none transition-all duration-300 md:translate-x-0 ${isCollapsed ? 'w-20' : 'w-64'} ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}>
 
       {/* HEADER PREMIUM */}
-      <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} px-4 border-b border-slate-800 bg-slate-900 transition-all duration-300`}>
-        <div className="flex items-center gap-2.5 overflow-hidden">
+      <div className={`h-16 flex items-center ${isCollapsed ? 'justify-center px-2' : 'justify-between px-3'} border-b border-slate-800 bg-slate-900 transition-all duration-300`}>
+        <div className="flex items-center gap-2 overflow-hidden min-w-0">
           <div 
             onClick={isCollapsed ? onToggleCollapse : undefined}
             className={`w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white shadow-md shadow-emerald-950/50 shrink-0 animate-pulse ${isCollapsed ? 'cursor-pointer' : ''}`}
-            title={isCollapsed ? "Expandir menú" : undefined}
+            title={isCollapsed ? `Expandir menú · ${APP_VERSION}` : undefined}
           >
             <Beer size={16} className="text-white fill-white/20" />
           </div>
           {!isCollapsed && (
-            <span className="text-lg font-black tracking-tight text-white whitespace-nowrap">
-              Bodega <span className="bg-gradient-to-r from-emerald-400 to-green-300 bg-clip-text text-transparent">el Grifo</span>
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-base font-black tracking-tight text-white whitespace-nowrap">
+                Bodega <span className="bg-gradient-to-r from-emerald-400 to-green-300 bg-clip-text text-transparent">el Grifo</span>
+              </span>
+              <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+                {APP_VERSION}
+              </span>
+            </div>
           )}
         </div>
         

@@ -23,6 +23,7 @@ import WeatherWidget from '../../components/ui/WeatherWidget';
 import { sileo } from 'sileo';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import { printTicketService } from '../../utils/printUtils';
+import { APP_VERSION } from '../../config/version';
 import CreditPaymentModal from './CreditPaymentModal';
 import ManualDebtModal from '../../components/credit/ManualDebtModal';
 import TicketPreviewModal from '../../components/credit/TicketPreviewModal';
@@ -847,7 +848,7 @@ export default function PosTerminal() {
             <Clock size={34} className="text-emerald-400"/>
           </div>
           <span className="inline-block text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 mb-2">
-            Bodega El Grifo · V2.8
+            Bodega El Grifo · {APP_VERSION}
           </span>
           <h2 className="text-2xl font-black mb-1 tracking-tight">
             {effectiveUser?.name ? `¡Hola, ${effectiveUser.name}!` : 'El turno está cerrado'}
@@ -1282,7 +1283,7 @@ export default function PosTerminal() {
                   Bodega <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">El Grifo</span>
                 </h1>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                  V2.8
+                  {APP_VERSION}
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">

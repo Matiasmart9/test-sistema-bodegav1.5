@@ -19,19 +19,24 @@ export default function ReporteExcel({ products }) {
     const excelData = [];
 
     products.forEach(product => {
+      const proveedorStr = (product.suppliers && product.suppliers.length > 0)
+        ? product.suppliers.join(', ')
+        : 'Sin registro';
+
       // Opción A: El producto tiene variantes
       if (product.variants && product.variants.length > 0) {
         product.variants.forEach(variant => {
           excelData.push({
             'Nombre Producto': product.name,
             'Categoría': product.category,
+            'Proveedor': proveedorStr,
             'Variante': variant.name,
             'SKU / REF': variant.sku,
             'Precio': variant.price,
             'Costo': variant.cost,
             'Stock Actual': variant.stock,
             'Stock Mínimo': variant.low_stock,
-            'Nivel Stock': getStockLevel(variant.stock, variant.low_stock), // <--- COLUMNA NUEVA
+            'Nivel Stock': getStockLevel(variant.stock, variant.low_stock),
             'Tipo': 'Variante'
           });
         });
@@ -41,13 +46,14 @@ export default function ReporteExcel({ products }) {
         excelData.push({
           'Nombre Producto': product.name,
           'Categoría': product.category,
+          'Proveedor': proveedorStr,
           'Variante': '-', 
           'SKU / REF': product.sku,
           'Precio': product.price,
           'Costo': product.cost,
           'Stock Actual': product.current_stock || 0,
           'Stock Mínimo': product.low_stock || 0,
-          'Nivel Stock': getStockLevel(product.current_stock, product.low_stock), // <--- COLUMNA NUEVA
+          'Nivel Stock': getStockLevel(product.current_stock, product.low_stock),
           'Tipo': 'Unidad'
         });
       }
@@ -60,13 +66,14 @@ export default function ReporteExcel({ products }) {
     const columnWidths = [
       { wch: 25 }, // Nombre
       { wch: 15 }, // Categoria
+      { wch: 24 }, // Proveedor
       { wch: 20 }, // Variante
       { wch: 15 }, // SKU
       { wch: 10 }, // Precio
       { wch: 10 }, // Costo
       { wch: 12 }, // Stock Actual
       { wch: 12 }, // Stock Minimo
-      { wch: 18 }, // Nivel Stock (Nuevo)
+      { wch: 18 }, // Nivel Stock
       { wch: 10 }  // Tipo
     ];
     worksheet['!cols'] = columnWidths;

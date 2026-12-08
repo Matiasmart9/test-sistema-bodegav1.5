@@ -2,7 +2,7 @@ import { sileo } from 'sileo';
 import ConfirmModal from '../../components/ui/ConfirmModal';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Plus, Search, PackageOpen, Edit, Trash2, ChevronDown, ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight, ArrowUpAZ, ArrowDownAZ } from 'lucide-react';
+import { Plus, Search, PackageOpen, Edit, Trash2, ChevronDown, ChevronRight, ChevronLeft, ChevronsLeft, ChevronsRight, ArrowUpAZ, ArrowDownAZ, Truck } from 'lucide-react';
 import { collection, getDocs, deleteDoc, doc } from "firebase/firestore";
 import { db } from '../../firebase/config';
 import ReporteExcel from '../../components/products/ReporteExcel';
@@ -17,11 +17,13 @@ export default function ItemsList() {
   // --- ESTADOS DE DATOS ---
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [providersList, setProvidersList] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // --- ESTADOS DE FILTROS ---
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [providerFilter, setProviderFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("asc"); // 'asc' = A→Z, 'desc' = Z→A
 
@@ -47,19 +49,134 @@ export default function ItemsList() {
     const fetchData = async () => {
       try {
         setLoading(true);
-        
-        // Cargar Productos
-        const prodSnap = await getDocs(collection(db, "products"));
-        const productsData = prodSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-        setProducts(productsData);
 
-        // Cargar Categorías (SOLO LAS CREADAS)
-        const catSnap = await getDocs(collection(db, "categories"));
-        // Usamos .name que es lo que se guarda en el producto
+        const [prodSnap, catSnap] = await Promise.all([
+          getDocs(collection(db, "products")),
+          getDocs(collection(db, "categories")),
+        ]);
+
+        let productsData = prodSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         const dbCategories = catSnap.docs.map(doc => doc.data().name).sort();
-        
         setCategories(dbCategories);
 
+        if (!isSummarized) {
+          try {
+            const [provSnap, entriesSnap, batchesSnap, logsSnap] = await Promise.all([
+              getDocs(collection(db, "providers")),
+              getDocs(collection(db, "stock_entries")),
+              getDocs(collection(db, "inventory_batches")),
+              getDocs(collection(db, "inventory_logs")),
+            ]);
+
+            const NON_PROVIDER_LABELS = new Set([
+              '',
+              '-',
+              'stock inicial (mercadería existente)',
+              'stock inicial',
+              'ajuste de inventario',
+              'merma',
+              'pérdida',
+              'consumo interno',
+            ]);
+
+            // Mapa canónico de nombres de proveedores registrados
+            const canonicalProviders = new Map();
+            provSnap.docs.forEach(d => {
+              const raw = (d.data().name || '').trim();
+              if (raw) canonicalProviders.set(raw.toLowerCase(), raw);
+            });
+
+            // Índice auxiliar por nombre de producto por si algún registro viejo no tenía productId
+            const productIdByName = new Map();
+            productsData.forEach(p => {
+              if (p.name) productIdByName.set(p.name.trim().toLowerCase(), p.id);
+            });
+
+            const resolveProductId = (pid, pName) => {
+              if (pid && productsData.some(p => p.id === pid)) return pid;
+              if (!pName) return null;
+              const baseName = pName.split(' / ')[0].trim().toLowerCase();
+              return productIdByName.get(pName.trim().toLowerCase()) || productIdByName.get(baseName) || null;
+            };
+
+            const toMillis = (d) => {
+              if (!d) return 0;
+              const dt = d?.toDate ? d.toDate() : new Date(d);
+              return isNaN(dt.getTime()) ? 0 : dt.getTime();
+            };
+
+            // productId -> Array<{ supplier, ts }>
+            const recordsByProd = new Map();
+            const addSupplierRecord = (pid, rawSupplier, dateVal, requireKnownOrEntry = false, hasEntryId = false) => {
+              if (!pid || !rawSupplier) return;
+              const clean = String(rawSupplier).trim();
+              const lower = clean.toLowerCase();
+              if (NON_PROVIDER_LABELS.has(lower)) return;
+              if (requireKnownOrEntry && !hasEntryId && !canonicalProviders.has(lower)) return;
+
+              const display = canonicalProviders.get(lower) || clean;
+              if (!canonicalProviders.has(lower)) {
+                canonicalProviders.set(lower, display);
+              }
+              if (!recordsByProd.has(pid)) recordsByProd.set(pid, []);
+              recordsByProd.get(pid).push({ supplier: display, lower, ts: toMillis(dateVal) });
+            };
+
+            // A) Compras registradas en Entrada Mercadería (stock_entries)
+            entriesSnap.docs.forEach(d => {
+              const entry = d.data();
+              const sup = entry.supplier;
+              if (!sup) return;
+              (entry.items || []).forEach(it => {
+                const pid = resolveProductId(it.productId, it.productName);
+                addSupplierRecord(pid, sup, entry.date);
+              });
+            });
+
+            // B) Lotes FIFO de compras (inventory_batches)
+            batchesSnap.docs.forEach(d => {
+              const b = d.data();
+              if (b.isInitialStock || !b.supplier) return;
+              const pid = resolveProductId(b.productId, b.productName);
+              addSupplierRecord(pid, b.supplier, b.entryDate, true, Boolean(b.stockEntryId));
+            });
+
+            // C) Movimientos con proveedor explícito (inventory_logs)
+            logsSnap.docs.forEach(d => {
+              const l = d.data();
+              const sup = l.supplierName || l.supplier;
+              if (!sup) return;
+              const pid = resolveProductId(l.productId, l.variantName);
+              addSupplierRecord(pid, sup, l.date);
+            });
+
+            // Enriquecer cada producto con sus proveedores ordenados del más reciente al más antiguo
+            productsData = productsData.map(p => {
+              const recs = (recordsByProd.get(p.id) || []).sort((a, b) => b.ts - a.ts);
+              const seen = new Set();
+              const suppliers = [];
+              recs.forEach(r => {
+                if (!seen.has(r.lower)) {
+                  seen.add(r.lower);
+                  suppliers.push(r.supplier);
+                }
+              });
+              return {
+                ...p,
+                suppliers,
+                lastSupplier: suppliers[0] || '',
+              };
+            });
+
+            setProvidersList(
+              Array.from(canonicalProviders.values()).sort((a, b) => a.localeCompare(b, 'es'))
+            );
+          } catch (supErr) {
+            console.warn("No se pudieron cargar proveedores asociados:", supErr);
+          }
+        }
+
+        setProducts(productsData);
       } catch (error) {
         console.error("Error al cargar:", error);
       } finally {
@@ -67,7 +184,7 @@ export default function ItemsList() {
       }
     };
     fetchData();
-  }, []);
+  }, [isSummarized]);
 
   const handleDelete = (id, name) => {
     setConfirmModal({
@@ -98,13 +215,27 @@ export default function ItemsList() {
   // --- FILTRADO Y ORDENAMIENTO ---
   const getFilteredProducts = () => {
     const filtered = products.filter(product => {
-      // 1. Filtro Texto
-      const matchesSearch = 
-        product.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        (product.sku && product.sku.toLowerCase().includes(searchTerm.toLowerCase()));
+      // 1. Filtro Texto (nombre, código SKU o proveedor)
+      const lowerSearch = searchTerm.toLowerCase();
+      const matchesSearch =
+        product.name.toLowerCase().includes(lowerSearch) ||
+        (product.sku && product.sku.toLowerCase().includes(lowerSearch)) ||
+        (!isSummarized && (product.suppliers || []).some(s => s.toLowerCase().includes(lowerSearch)));
 
       // 2. Filtro Categoría
       const matchesCategory = categoryFilter === "all" || product.category === categoryFilter;
+
+      // 2.5. Filtro Proveedor
+      let matchesProvider = true;
+      if (!isSummarized && providerFilter !== "all") {
+        if (providerFilter === "__none__") {
+          matchesProvider = !product.suppliers || product.suppliers.length === 0;
+        } else {
+          matchesProvider = (product.suppliers || []).some(
+            s => s.toLowerCase() === providerFilter.toLowerCase()
+          );
+        }
+      }
 
       // 3. Filtro Stock
       let matchesStock = true;
@@ -121,7 +252,7 @@ export default function ItemsList() {
            if (stockFilter === "out") matchesStock = stock <= 0;
         }
       }
-      return matchesSearch && matchesCategory && matchesStock;
+      return matchesSearch && matchesCategory && matchesProvider && matchesStock;
     });
 
     // Ordenamiento alfabético
@@ -210,7 +341,7 @@ export default function ItemsList() {
                 setCategoryFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary bg-white min-w-[180px]"
+              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary bg-white min-w-[170px]"
             >
               <option value="all">Todas las categorías</option>
               {categories.map((cat, index) => (
@@ -218,6 +349,27 @@ export default function ItemsList() {
               ))}
             </select>
           </div>
+
+          {/* FILTRO PROVEEDOR */}
+          {!isSummarized && (
+            <div className="flex flex-col">
+              <label className="text-xs font-semibold text-gray-500 mb-1 ml-1">Proveedor</label>
+              <select
+                value={providerFilter}
+                onChange={(e) => {
+                  setProviderFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary bg-white min-w-[185px]"
+              >
+                <option value="all">Todos los proveedores</option>
+                {providersList.map((prov, idx) => (
+                  <option key={idx} value={prov}>{prov}</option>
+                ))}
+                <option value="__none__">Sin proveedor registrado</option>
+              </select>
+            </div>
+          )}
 
           <div className="flex flex-col">
             <label className="text-xs font-semibold text-gray-500 mb-1 ml-1">Alerta de inventario</label>
@@ -227,7 +379,7 @@ export default function ItemsList() {
                 setStockFilter(e.target.value);
                 setCurrentPage(1);
               }}
-              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary bg-white min-w-[200px]"
+              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:border-primary bg-white min-w-[185px]"
             >
               <option value="all">Todos los artículos</option>
               <option value="low">Inventario bajo</option>
@@ -241,7 +393,7 @@ export default function ItemsList() {
               <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
               <input 
                 type="text" 
-                placeholder="Buscar producto..." 
+                placeholder={isSummarized ? "Buscar producto..." : "Buscar producto, código o proveedor..."} 
                 value={searchTerm}
                 onChange={(e) => {
                   setSearchTerm(e.target.value);
@@ -299,6 +451,7 @@ export default function ItemsList() {
                       </th>
                       <th className="px-6 py-4 border-b border-green-600">Producto</th>
                       <th className="px-6 py-4 border-b border-green-600 hidden sm:table-cell">Categoría</th>
+                      {!isSummarized && <th className="px-4 py-4 border-b border-green-600 hidden lg:table-cell">Proveedor</th>}
                       {!isSummarized && <th className="px-6 py-4 border-b border-green-600">Precio</th>}
                       {!isSummarized && <th className="px-6 py-4 border-b border-green-600 hidden md:table-cell">Coste</th>}
                       {!isSummarized && <th className="px-6 py-4 border-b border-green-600 hidden lg:table-cell">Margen</th>}
@@ -339,10 +492,37 @@ export default function ItemsList() {
                                 <div>
                                   <p className="font-bold text-gray-800 text-sm">{product.name}</p>
                                   {product.sku && <p className="text-xs text-gray-400">{product.sku}</p>}
+                                  {!isSummarized && product.lastSupplier && (
+                                    <p className="text-[11px] text-blue-600 font-medium lg:hidden flex items-center gap-1 mt-0.5">
+                                      <Truck size={11} className="shrink-0" />
+                                      <span className="truncate max-w-[160px]">{product.lastSupplier}</span>
+                                      {product.suppliers?.length > 1 && <span>(+{product.suppliers.length - 1})</span>}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             </td>
                             <td className="px-6 py-4 hidden sm:table-cell"><span className="px-2 py-1 bg-gray-100 text-xs rounded-full font-medium text-gray-600">{product.category}</span></td>
+                            {!isSummarized && (
+                              <td className="px-4 py-4 hidden lg:table-cell">
+                                {product.lastSupplier ? (
+                                  <div
+                                    title={`Proveedor${product.suppliers?.length > 1 ? 'es' : ''}: ${product.suppliers.join(', ')}`}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-xs font-semibold max-w-[180px]"
+                                  >
+                                    <Truck size={12} className="text-blue-500 shrink-0" />
+                                    <span className="truncate">{product.lastSupplier}</span>
+                                    {product.suppliers?.length > 1 && (
+                                      <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 rounded-full text-[10px] font-black shrink-0">
+                                        +{product.suppliers.length - 1}
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-gray-400 italic">Sin registro</span>
+                                )}
+                              </td>
+                            )}
                             {!isSummarized && (
                               <td className="px-6 py-4 font-medium text-sm text-gray-600">
                                 {hasVariants ? <span className="italic">Varía</span> : `₲ ${product.price?.toLocaleString()}`}
@@ -386,7 +566,7 @@ export default function ItemsList() {
 
                           {isExpanded && hasVariants && (
                           <tr className="bg-gray-50/50">
-                              <td colSpan={isSummarized ? 7 : 10} className="px-2 py-4 md:px-10">
+                              <td colSpan={isSummarized ? 7 : 11} className="px-2 py-4 md:px-10">
                               <div className="bg-white border border-gray-200 rounded-lg overflow-hidden shadow-sm animate-fadeIn">
                                   <div className="overflow-x-auto">
                                     <table className="w-full text-sm">

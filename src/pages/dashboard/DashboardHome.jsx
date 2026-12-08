@@ -10,6 +10,7 @@ import {
     AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from 'recharts';
 import { useNavigate } from 'react-router-dom';
+import { APP_VERSION } from '../../config/version';
 
 export default function DashboardHome() {
     const navigate = useNavigate();
@@ -309,7 +310,7 @@ export default function DashboardHome() {
                 <div>
                     <div className="flex items-center gap-2 mb-1.5">
                         <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border border-emerald-200">
-                            v2.9 Bodega el Grifo
+                            {APP_VERSION.toLowerCase()} Bodega el Grifo
                         </span>
                     </div>
                     <h1 className="text-3xl font-black text-slate-800 tracking-tight">Panel de Control</h1>
@@ -345,7 +346,7 @@ export default function DashboardHome() {
 
                 {/* CARD 1: VENTAS */}
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-emerald-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-emerald-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-emerald-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Ingresos Totales</p>
@@ -368,7 +369,7 @@ export default function DashboardHome() {
 
                 {/* CARD 2: GANANCIA */}
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-blue-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-blue-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 to-blue-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 to-blue-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Utilidad Neta</p>
@@ -388,7 +389,7 @@ export default function DashboardHome() {
 
                 {/* CARD 3: VENTAS CONCRETADAS (PEDIDOS RENOMBRADO) */}
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-violet-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-violet-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-400 to-violet-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-violet-400 to-violet-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Tickets de Caja</p>
@@ -408,7 +409,7 @@ export default function DashboardHome() {
 
                 {/* CARD 4: TICKET PROMEDIO */}
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-amber-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-amber-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-amber-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Promedio por Compra</p>
@@ -428,7 +429,7 @@ export default function DashboardHome() {
 
                 {/* CARD 5: CLIENTES */}
                 <div className="relative overflow-hidden bg-gradient-to-br from-white to-cyan-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-cyan-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group">
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-400 to-cyan-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-400 to-cyan-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Base de Datos</p>
@@ -451,7 +452,7 @@ export default function DashboardHome() {
                     onClick={() => navigate('/fiados')}
                     className="relative overflow-hidden cursor-pointer bg-gradient-to-br from-white to-orange-50/10 p-5 rounded-2xl border border-slate-200/70 shadow-sm hover:shadow-lg hover:shadow-orange-900/5 hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between group"
                 >
-                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-400 to-orange-600"/>
+                    <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-400 to-orange-600" />
                     <div className="flex justify-between items-start mb-3">
                         <div>
                             <p className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">Cuentas por Cobrar</p>
@@ -480,7 +481,7 @@ export default function DashboardHome() {
                     <div className="flex justify-between items-center mb-6">
                         <div>
                             <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                                <TrendingUp size={18} className="text-emerald-500"/> Evolución de Ingresos
+                                <TrendingUp size={18} className="text-emerald-500" /> Evolución de Ingresos
                             </h3>
                             <p className="text-slate-400 text-xs mt-0.5">Curva de ingresos diarios según el periodo de tiempo</p>
                         </div>
@@ -579,7 +580,7 @@ export default function DashboardHome() {
                         <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
                             <div>
                                 <h3 className="font-extrabold text-slate-800 text-base flex items-center gap-2">
-                                    <Receipt size={18} className="text-violet-500"/> Últimos Movimientos
+                                    <Receipt size={18} className="text-violet-500" /> Últimos Movimientos
                                 </h3>
                                 <p className="text-slate-400 text-xs mt-0.5">Tickets de venta emitidos recientemente</p>
                             </div>

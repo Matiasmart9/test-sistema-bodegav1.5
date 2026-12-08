@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Sidebar from './Sidebar';
 import { Outlet } from 'react-router-dom';
 import { Menu, X, Beer } from 'lucide-react';
+import { APP_VERSION } from '../../config/version';
 
 const MainLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -27,6 +28,9 @@ const MainLayout = () => {
           </div>
           <span className="text-md font-black tracking-tight text-gray-800">
             Bodega <span className="bg-gradient-to-r from-emerald-600 to-green-500 bg-clip-text text-transparent">el Grifo</span>
+          </span>
+          <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {APP_VERSION}
           </span>
         </div>
         <button 

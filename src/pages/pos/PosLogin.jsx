@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, UserCheck, AlertCircle, Eye, EyeOff, ShieldOff } from 'lucide-react';
 import { collection, query, where, getDocs, doc, updateDoc, increment } from 'firebase/firestore';
 import { db } from '../../firebase/config';
+import { APP_VERSION } from '../../config/version';
 
 const MAX_ATTEMPTS = 3;
 
@@ -98,7 +99,7 @@ export default function PosLogin() {
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-4 backdrop-blur-sm">
             <Lock size={32} />
           </div>
-          <h1 className="text-2xl font-bold">Punto de Venta V2.9</h1>
+          <h1 className="text-2xl font-bold">Punto de Venta {APP_VERSION}</h1>
           <p className="opacity-80 mt-1 text-sm">Acceso Seguro</p>
         </div>
 

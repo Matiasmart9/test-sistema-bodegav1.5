@@ -5,6 +5,7 @@ import { collection, query, where, getDocs, doc, updateDoc, increment } from 'fi
 import { auth, db } from '../../firebase/config';
 import { useAuth } from '../../context/AuthContext';
 import { sileo } from 'sileo';
+import { APP_VERSION } from '../../config/version';
 import { Beer, Loader2, AlertCircle, ArrowRight, Mail, Check, ShieldOff, Eye, EyeOff, Sunrise, Sun, Moon } from 'lucide-react';
 
 const MAX_ATTEMPTS = 3;
@@ -12,22 +13,22 @@ const MAX_ATTEMPTS = 3;
 // ── Saludo dinámico según la hora del día (texto + ícono + color) ────────────
 const getGreeting = () => {
   const h = new Date().getHours();
-  if (h < 6)  return { text: 'Buenas Noches', Icon: Moon,    color: 'text-indigo-400', anim: 'greet-moon'    };
-  if (h < 12) return { text: 'Buenos Días',   Icon: Sunrise, color: 'text-amber-400',  anim: 'greet-sunrise' };
-  if (h < 19) return { text: 'Buenas Tardes', Icon: Sun,     color: 'text-orange-400', anim: 'greet-sun'     };
-  return              { text: 'Buenas Noches', Icon: Moon,    color: 'text-indigo-400', anim: 'greet-moon'    };
+  if (h < 6) return { text: 'Buenas Noches', Icon: Moon, color: 'text-indigo-400', anim: 'greet-moon' };
+  if (h < 12) return { text: 'Buenos Días', Icon: Sunrise, color: 'text-amber-400', anim: 'greet-sunrise' };
+  if (h < 19) return { text: 'Buenas Tardes', Icon: Sun, color: 'text-orange-400', anim: 'greet-sun' };
+  return { text: 'Buenas Noches', Icon: Moon, color: 'text-indigo-400', anim: 'greet-moon' };
 };
 
 // ── Burbujas ascendentes del panel izquierdo (config fija, look "chopp") ─────
 const BUBBLES = [
-  { left: '8%',  size: 16, duration: 7,  delay: 0    },
+  { left: '8%', size: 16, duration: 7, delay: 0 },
   { left: '18%', size: 10, duration: 5.5, delay: 1.2 },
   { left: '28%', size: 22, duration: 8.5, delay: 0.6 },
   { left: '40%', size: 13, duration: 6.2, delay: 2.4 },
-  { left: '52%', size: 9,  duration: 5,  delay: 0.9  },
-  { left: '64%', size: 19, duration: 9,  delay: 1.8  },
+  { left: '52%', size: 9, duration: 5, delay: 0.9 },
+  { left: '64%', size: 19, duration: 9, delay: 1.8 },
   { left: '74%', size: 12, duration: 6.8, delay: 0.3 },
-  { left: '85%', size: 25, duration: 10, delay: 2.9  },
+  { left: '85%', size: 25, duration: 10, delay: 2.9 },
   { left: '92%', size: 14, duration: 7.4, delay: 1.5 },
 ];
 
@@ -297,7 +298,7 @@ export default function Login() {
             <span className="text-white/90">El Grifo</span>
           </h1>
           <p className="text-green-100/80 text-base mt-5 font-medium tracking-wide">
-            Bodega el grifo V2.9
+            Bodega el grifo {APP_VERSION}
           </p>
         </div>
       </div>
